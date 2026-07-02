@@ -12,10 +12,8 @@ import {
 import API from '../api/axios';
 import toast from 'react-hot-toast';
 
-// ─── API ──────────────────────────────────────────────────────
 const fetchProducts = (params) => API.get('/products', { params }).then(r => r.data);
 
-// ─── Helpers ──────────────────────────────────────────────────
 const ITEMS_PER_PAGE = 10;
 
 const CATEGORY_COLORS = [
@@ -115,13 +113,13 @@ const ProductModal = ({ product, onClose, onSave, loading }) => {
             <div>
               <label className="text-xs font-medium text-gray-500 block mb-1">SKU</label>
               <input value={form.sku} onChange={e => set('sku', e.target.value)}
-                placeholder="e.g. SH-404-BETA"
+                placeholder="e.g. SH-404"
                 className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-400" />
             </div>
             <div>
               <label className="text-xs font-medium text-gray-500 block mb-1">Brand</label>
               <input value={form.brand} onChange={e => set('brand', e.target.value)}
-                placeholder="e.g. SecureShield"
+                placeholder="e.g. Unilever"
                 className="w-full px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-400" />
             </div>
           </div>
@@ -189,23 +187,19 @@ const Products = () => {
     queryFn: () => fetchProducts(queryParams),
   });
 
-  // Pagination
   const totalPages = Math.max(1, Math.ceil(allProducts.length / ITEMS_PER_PAGE));
   const pageProducts = allProducts.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);
 
-  // Stats
   const totalProducts = allProducts.length;
   const activeProducts = allProducts.filter(p => p.status === 'active').length;
   const inactiveProducts = allProducts.filter(p => p.status === 'inactive').length;
   const categories = [...new Set(allProducts.map(p => p.category).filter(Boolean))];
 
-  // Chart data — products per category
   const chartData = categories.slice(0, 7).map(cat => ({
     name: cat.length > 10 ? cat.slice(0, 10) + '...' : cat,
     count: allProducts.filter(p => p.category === cat).length,
   }));
 
-  // Mutations
   const saveMut = useMutation({
     mutationFn: (payload) => modalProduct?._id
       ? API.put(`/products/${modalProduct._id}`, payload).then(r => r.data)
@@ -232,86 +226,70 @@ const Products = () => {
     onError: (e) => toast.error(e.response?.data?.message || 'Failed'),
   });
 
-  // Export CSV
   const exportCSV = () => {
     const rows = [['Name', 'SKU', 'Brand', 'Category', 'Status', 'Sort Order']];
     allProducts.forEach(p => rows.push([p.name, p.sku || '', p.brand || '', p.category || '', p.status, p.sortOrder]));
     const csv = rows.map(r => r.map(v => `"${v}"`).join(',')).join('\n');
     const a = document.createElement('a');
     a.href = 'data:text/csv,' + encodeURIComponent(csv);
-    a.download = 'products.csv';
-    a.click();
+    a.download = 'products.csv'; a.click();
     toast.success('CSV exported');
   };
 
   return (
-    <div className="p-6 space-y-6 min-h-full">
+    <div className="p-4 sm:p-6 space-y-4 sm:space-y-6 min-h-full">
 
       {/* Header */}
-      <div className="flex items-start justify-between flex-wrap gap-4">
+      <div className="flex items-start justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Products</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Products</h1>
           <p className="text-sm text-gray-500 mt-0.5">Manage and track global inventory across all field locations.</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <button onClick={exportCSV}
-            className="flex items-center gap-2 px-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-700 hover:bg-gray-50 font-medium transition-colors">
-            <Download size={15} /> Export CSV
+            className="flex items-center gap-2 px-3 sm:px-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-700 hover:bg-gray-50 font-medium transition-colors">
+            <Download size={15} />
+            <span className="hidden sm:inline">Export CSV</span>
           </button>
           <button onClick={() => setModalProduct(false)}
-            className="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white px-4 py-2.5 rounded-xl text-sm font-medium transition-colors">
-            <Plus size={16} /> Add Product
+            className="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white px-3 sm:px-4 py-2.5 rounded-xl text-sm font-medium transition-colors">
+            <Plus size={16} />
+            <span className="hidden sm:inline">Add Product</span>
+            <span className="sm:hidden">Add</span>
           </button>
         </div>
       </div>
 
       {/* Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         {[
+          { label: 'Total Products', value: totalProducts, sub: null },
           {
-            label: 'Total Products',
-            value: totalProducts,
-            sub: '+12% this month',
-            subIcon: <CheckCircle size={12} className="text-teal-500" />,
-            subColor: 'text-teal-600',
-          },
-          {
-            label: 'Active Products',
-            value: activeProducts,
+            label: 'Active', value: activeProducts,
             progress: totalProducts ? Math.round((activeProducts / totalProducts) * 100) : 0,
             sub: totalProducts ? `${Math.round((activeProducts / totalProducts) * 100)}% of total` : '0%',
-            subColor: 'text-gray-500',
           },
+          { label: 'Categories', value: categories.length, sub: null },
           {
-            label: 'Categories',
-            value: categories.length,
-            sub: categories.length > 0 ? 'Balanced distribution' : 'No categories yet',
-            subIcon: <CheckCircle size={12} className="text-teal-500" />,
-            subColor: 'text-teal-600',
-          },
-          {
-            label: 'Inactive Products',
-            value: inactiveProducts,
+            label: 'Inactive', value: inactiveProducts,
+            subIcon: inactiveProducts > 0 ? <RefreshCw size={12} className="text-amber-500" /> : <CheckCircle size={12} className="text-green-500" />,
             sub: inactiveProducts > 0 ? 'Requires review' : 'All active',
-            subIcon: inactiveProducts > 0
-              ? <RefreshCw size={12} className="text-amber-500" />
-              : <CheckCircle size={12} className="text-green-500" />,
             subColor: inactiveProducts > 0 ? 'text-amber-600' : 'text-green-600',
             valueColor: inactiveProducts > 0 ? 'text-amber-600' : 'text-gray-900',
           },
         ].map((c, i) => (
-          <div key={i} className="bg-white rounded-xl border border-gray-200 p-5 space-y-2">
-            <div className="text-sm text-gray-500 font-medium">{c.label}</div>
+          <div key={i} className="bg-white rounded-xl border border-gray-200 p-4 sm:p-5 space-y-2">
+            <div className="text-xs sm:text-sm text-gray-500 font-medium">{c.label}</div>
             {isLoading
-              ? <div className="h-8 w-20 bg-gray-100 rounded animate-pulse" />
-              : <div className={`text-3xl font-bold ${c.valueColor || 'text-gray-900'}`}>{c.value.toLocaleString()}</div>}
+              ? <div className="h-7 w-16 bg-gray-100 rounded animate-pulse" />
+              : <div className={`text-2xl sm:text-3xl font-bold ${c.valueColor || 'text-gray-900'}`}>{c.value.toLocaleString()}</div>}
             {c.progress !== undefined && !isLoading && (
               <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
                 <div className="h-full bg-teal-500 rounded-full" style={{ width: `${c.progress}%` }} />
               </div>
             )}
             {c.sub && !isLoading && (
-              <div className={`flex items-center gap-1.5 text-xs font-medium ${c.subColor}`}>
+              <div className={`hidden sm:flex items-center gap-1.5 text-xs font-medium ${c.subColor || 'text-gray-500'}`}>
                 {c.subIcon}{c.sub}
               </div>
             )}
@@ -320,49 +298,42 @@ const Products = () => {
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-xl border border-gray-200 p-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative flex-1 min-w-[200px]">
+      <div className="bg-white rounded-xl border border-gray-200 p-3 sm:p-4">
+        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3">
+          <div className="relative flex-1 min-w-0">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
             <input value={search} onChange={e => setSearch(e.target.value)}
               placeholder="Filter by Name or SKU..."
               className="w-full pl-9 pr-4 py-2 text-sm bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-400 transition-all" />
           </div>
-          <select value={categoryFilter} onChange={e => { setCategoryFilter(e.target.value); setPage(1); }}
-            className="px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none bg-white text-gray-700 min-w-[140px]">
-            <option value="">All Categories</option>
-            {categories.map(c => <option key={c} value={c}>{c}</option>)}
-          </select>
-          <select value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setPage(1); }}
-            className="px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none bg-white text-gray-700 min-w-[130px]">
-            <option value="">All Statuses</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select>
-          <button onClick={() => { setSearch(''); setDebouncedSearch(''); setCategoryFilter(''); setStatusFilter(''); setPage(1); }}
-            className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors" title="Reset filters">
-            <RefreshCw size={16} />
-          </button>
+          <div className="flex gap-2 flex-wrap">
+            <select value={categoryFilter} onChange={e => { setCategoryFilter(e.target.value); setPage(1); }}
+              className="flex-1 sm:flex-none px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none bg-white text-gray-700">
+              <option value="">All Categories</option>
+              {categories.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <select value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setPage(1); }}
+              className="flex-1 sm:flex-none px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none bg-white text-gray-700">
+              <option value="">All Statuses</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+            <button onClick={() => { setSearch(''); setDebouncedSearch(''); setCategoryFilter(''); setStatusFilter(''); setPage(1); }}
+              className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">
+              <RefreshCw size={16} />
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Table */}
-      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-        {/* Header */}
+      {/* ── DESKTOP TABLE ── */}
+      <div className="hidden sm:block bg-white rounded-xl border border-gray-200 overflow-hidden">
         <div className="grid grid-cols-[2.5fr_1.2fr_1.5fr_1.5fr_1fr_60px] gap-3 px-5 py-3 bg-gray-50 border-b border-gray-200 text-xs font-semibold text-gray-500 uppercase tracking-wide">
-          <div>Product Name</div>
-          <div>SKU</div>
-          <div>Brand</div>
-          <div>Category</div>
-          <div>Status</div>
-          <div>Actions</div>
+          <div>Product Name</div><div>SKU</div><div>Brand</div>
+          <div>Category</div><div>Status</div><div>Actions</div>
         </div>
 
-        {isLoading && (
-          <div className="flex items-center justify-center py-16">
-            <Loader2 size={24} className="text-gray-300 animate-spin" />
-          </div>
-        )}
+        {isLoading && <div className="flex items-center justify-center py-16"><Loader2 size={24} className="text-gray-300 animate-spin" /></div>}
 
         {!isLoading && pageProducts.length === 0 && (
           <div className="flex flex-col items-center justify-center py-16 text-gray-400">
@@ -374,10 +345,7 @@ const Products = () => {
 
         {!isLoading && pageProducts.map((p, i) => (
           <div key={p._id}
-            className={`grid grid-cols-[2.5fr_1.2fr_1.5fr_1.5fr_1fr_60px] gap-3 px-5 py-3.5 border-b border-gray-100 hover:bg-gray-50 transition-colors items-center ${
-              i === pageProducts.length - 1 ? 'border-b-0' : ''
-            }`}>
-            {/* Product Name */}
+            className={`grid grid-cols-[2.5fr_1.2fr_1.5fr_1.5fr_1fr_60px] gap-3 px-5 py-3.5 border-b border-gray-100 hover:bg-gray-50 transition-colors items-center ${i === pageProducts.length - 1 ? 'border-b-0' : ''}`}>
             <div className="flex items-center gap-3 min-w-0">
               <div className="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center flex-shrink-0">
                 <Package size={16} className="text-gray-400" />
@@ -387,91 +355,107 @@ const Products = () => {
                 {p.category && <div className="text-xs text-gray-400 truncate">{p.category}</div>}
               </div>
             </div>
-            {/* SKU */}
             <div className="text-sm font-mono text-gray-600">{p.sku || '—'}</div>
-            {/* Brand */}
             <div className="text-sm text-gray-600 truncate">{p.brand || '—'}</div>
-            {/* Category */}
             <div>
-              {p.category ? (
-                <span className={`text-xs px-2.5 py-1 rounded-full font-semibold uppercase tracking-wide ${getCategoryColor(p.category)}`}>
-                  {p.category}
-                </span>
-              ) : <span className="text-gray-400 text-sm">—</span>}
+              {p.category
+                ? <span className={`text-xs px-2.5 py-1 rounded-full font-semibold uppercase tracking-wide ${getCategoryColor(p.category)}`}>{p.category}</span>
+                : <span className="text-gray-400 text-sm">—</span>}
             </div>
-            {/* Status */}
             <div>
-              <span className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full font-medium ${
-                p.status === 'active'
-                  ? 'bg-teal-50 text-teal-700 border border-teal-200'
-                  : 'bg-gray-100 text-gray-500 border border-gray-200'
-              }`}>
+              <span className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full font-medium ${p.status === 'active' ? 'bg-teal-50 text-teal-700 border border-teal-200' : 'bg-gray-100 text-gray-500 border border-gray-200'}`}>
                 <span className={`w-1.5 h-1.5 rounded-full ${p.status === 'active' ? 'bg-teal-500' : 'bg-gray-400'}`} />
                 {p.status === 'active' ? 'Active' : 'Inactive'}
               </span>
             </div>
-            {/* Actions */}
             <div className="flex justify-center" onClick={e => e.stopPropagation()}>
-              <ActionMenu
-                product={p}
-                onEdit={(prod) => setModalProduct(prod)}
-                onDelete={(prod) => setDeleteTarget(prod)}
-                onToggle={(prod) => toggleMut.mutate(prod)}
-              />
+              <ActionMenu product={p} onEdit={(prod) => setModalProduct(prod)} onDelete={(prod) => setDeleteTarget(prod)} onToggle={(prod) => toggleMut.mutate(prod)} />
             </div>
           </div>
         ))}
 
-        {/* Pagination */}
+        {/* Desktop Pagination */}
         {!isLoading && allProducts.length > 0 && (
           <div className="flex items-center justify-between px-5 py-3 border-t border-gray-100">
             <span className="text-sm text-gray-500">
               Showing {((page - 1) * ITEMS_PER_PAGE) + 1}–{Math.min(page * ITEMS_PER_PAGE, allProducts.length)} of {allProducts.length} results
             </span>
             <div className="flex items-center gap-1">
-              <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}
-                className="p-1.5 rounded-lg hover:bg-gray-100 disabled:opacity-30 text-gray-500">
-                <ChevronLeft size={16} />
-              </button>
+              <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="p-1.5 rounded-lg hover:bg-gray-100 disabled:opacity-30 text-gray-500"><ChevronLeft size={16} /></button>
               {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
                 let pg = i + 1;
                 if (totalPages > 5 && page > 3) pg = page - 2 + i;
                 if (pg > totalPages) return null;
-                return (
-                  <button key={pg} onClick={() => setPage(pg)}
-                    className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${
-                      page === pg ? 'bg-slate-900 text-white' : 'text-gray-600 hover:bg-gray-100'
-                    }`}>{pg}</button>
-                );
+                return <button key={pg} onClick={() => setPage(pg)} className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${page === pg ? 'bg-slate-900 text-white' : 'text-gray-600 hover:bg-gray-100'}`}>{pg}</button>;
               })}
-              {totalPages > 5 && page < totalPages - 2 && (
-                <><span className="text-gray-400 px-1">...</span>
-                  <button onClick={() => setPage(totalPages)}
-                    className="w-8 h-8 rounded-lg text-sm font-medium text-gray-600 hover:bg-gray-100">{totalPages}</button>
-                </>
-              )}
-              <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}
-                className="p-1.5 rounded-lg hover:bg-gray-100 disabled:opacity-30 text-gray-500">
-                <ChevronRight size={16} />
-              </button>
+              <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="p-1.5 rounded-lg hover:bg-gray-100 disabled:opacity-30 text-gray-500"><ChevronRight size={16} /></button>
             </div>
           </div>
         )}
       </div>
 
-      {/* Bottom: Chart */}
+      {/* ── MOBILE CARDS ── */}
+      <div className="sm:hidden space-y-3">
+        {isLoading && <div className="flex items-center justify-center py-16"><Loader2 size={24} className="text-gray-300 animate-spin" /></div>}
+
+        {!isLoading && pageProducts.length === 0 && (
+          <div className="flex flex-col items-center justify-center py-16 text-gray-400 bg-white rounded-xl border border-gray-200">
+            <Package size={36} className="mb-3 opacity-30" />
+            <p className="text-sm font-medium">No products found</p>
+            <p className="text-xs mt-1">Add a product or adjust your filters</p>
+          </div>
+        )}
+
+        {!isLoading && pageProducts.map(p => (
+          <div key={p._id} className="bg-white rounded-xl border border-gray-200 p-4">
+            <div className="flex items-start justify-between gap-3 mb-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-lg bg-gray-100 flex items-center justify-center flex-shrink-0">
+                  <Package size={18} className="text-gray-400" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-gray-900 truncate">{p.name}</div>
+                  {p.sku && <div className="text-xs font-mono text-gray-400">{p.sku}</div>}
+                </div>
+              </div>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${p.status === 'active' ? 'bg-teal-50 text-teal-700' : 'bg-gray-100 text-gray-500'}`}>
+                  {p.status === 'active' ? 'Active' : 'Inactive'}
+                </span>
+                <ActionMenu product={p} onEdit={(prod) => setModalProduct(prod)} onDelete={(prod) => setDeleteTarget(prod)} onToggle={(prod) => toggleMut.mutate(prod)} />
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {p.brand && <span className="text-xs text-gray-500 bg-gray-50 border border-gray-200 px-2 py-0.5 rounded-lg">{p.brand}</span>}
+              {p.category && <span className={`text-xs px-2 py-0.5 rounded-lg font-medium ${getCategoryColor(p.category)}`}>{p.category}</span>}
+            </div>
+          </div>
+        ))}
+
+        {/* Mobile Pagination */}
+        {!isLoading && allProducts.length > ITEMS_PER_PAGE && (
+          <div className="flex items-center justify-between pt-2">
+            <span className="text-xs text-gray-500">
+              {((page - 1) * ITEMS_PER_PAGE) + 1}–{Math.min(page * ITEMS_PER_PAGE, allProducts.length)} of {allProducts.length}
+            </span>
+            <div className="flex gap-1">
+              <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="p-2 rounded-lg border border-gray-200 disabled:opacity-30 text-gray-500 bg-white"><ChevronLeft size={15} /></button>
+              <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="p-2 rounded-lg border border-gray-200 disabled:opacity-30 text-gray-500 bg-white"><ChevronRight size={15} /></button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Chart */}
       {!isLoading && chartData.length > 0 && (
-        <div className="bg-white rounded-xl border border-gray-200 p-5">
-          <h2 className="text-base font-semibold text-gray-800 mb-4">Products by Category</h2>
-          <ResponsiveContainer width="100%" height={200}>
+        <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-5">
+          <h2 className="text-sm sm:text-base font-semibold text-gray-800 mb-4">Products by Category</h2>
+          <ResponsiveContainer width="100%" height={180}>
             <BarChart data={chartData} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-              <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} allowDecimals={false} />
-              <Tooltip
-                contentStyle={{ borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: 12 }}
-                cursor={{ fill: '#f8fafc' }}
-              />
+              <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fontSize: 10, fill: '#94a3b8' }} axisLine={false} tickLine={false} allowDecimals={false} />
+              <Tooltip contentStyle={{ borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: 12 }} cursor={{ fill: '#f8fafc' }} />
               <Bar dataKey="count" name="Products" fill="#14b8a6" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
@@ -480,20 +464,10 @@ const Products = () => {
 
       {/* Modals */}
       {modalProduct !== null && (
-        <ProductModal
-          product={modalProduct || null}
-          onClose={() => setModalProduct(null)}
-          onSave={(form) => saveMut.mutate(form)}
-          loading={saveMut.isPending}
-        />
+        <ProductModal product={modalProduct || null} onClose={() => setModalProduct(null)} onSave={(form) => saveMut.mutate(form)} loading={saveMut.isPending} />
       )}
       {deleteTarget && (
-        <DeleteModal
-          product={deleteTarget}
-          onClose={() => setDeleteTarget(null)}
-          onConfirm={() => deleteMut.mutate(deleteTarget._id)}
-          loading={deleteMut.isPending}
-        />
+        <DeleteModal product={deleteTarget} onClose={() => setDeleteTarget(null)} onConfirm={() => deleteMut.mutate(deleteTarget._id)} loading={deleteMut.isPending} />
       )}
     </div>
   );

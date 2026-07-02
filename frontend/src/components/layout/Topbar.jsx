@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+ import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Menu, Bell, HelpCircle, Search, Loader2, Store, Users, X, Check, BookOpen, MessageSquare, ShieldAlert } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';

@@ -7,13 +7,12 @@ import {
   ChevronRight, Edit2, Trash2, Loader2, MapPin,
   Phone, User, Store, Calendar, Activity,
   CheckCircle, AlertTriangle, ToggleLeft, ToggleRight,
-  ClipboardList, ArrowLeft
+  ClipboardList, ArrowLeft, MoreVertical
 } from 'lucide-react';
 import API from '../api/axios';
 import toast from 'react-hot-toast';
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 
-// Fix leaflet marker
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
@@ -77,10 +76,47 @@ const InfoRow = ({ icon, label, value }) => (
     </div>
     <div className="flex-1 min-w-0">
       <div className="text-xs text-gray-400 font-medium mb-0.5">{label}</div>
-      <div className="text-sm text-gray-800 font-medium">{value || '—'}</div>
+      <div className="text-sm text-gray-800 font-medium break-words">{value || '—'}</div>
     </div>
   </div>
 );
+
+// ─── Mobile Action Menu ───────────────────────────────────────
+const MobileActionMenu = ({ shop, onToggle, onEdit, onDelete }) => {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    const h = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', h);
+    return () => document.removeEventListener('mousedown', h);
+  }, []);
+  return (
+    <div ref={ref} className="relative">
+      <button onClick={() => setOpen(v => !v)}
+        className="p-2 rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50">
+        <MoreVertical size={16} />
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full mt-1 w-48 bg-white border border-gray-200 rounded-xl shadow-lg z-50 overflow-hidden py-1">
+          <button onClick={() => { onToggle(); setOpen(false); }}
+            className="w-full flex items-center gap-2.5 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
+            {shop.status === 'active' ? <ToggleLeft size={14} /> : <ToggleRight size={14} />}
+            {shop.status === 'active' ? 'Deactivate' : 'Activate'}
+          </button>
+          <button onClick={() => { onEdit(); setOpen(false); }}
+            className="w-full flex items-center gap-2.5 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">
+            <Edit2 size={14} /> Edit Shop
+          </button>
+          <div className="border-t border-gray-100 my-1" />
+          <button onClick={() => { onDelete(); setOpen(false); }}
+            className="w-full flex items-center gap-2.5 px-4 py-2 text-sm text-red-600 hover:bg-red-50">
+            <Trash2 size={14} /> Delete Shop
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
 
 // ─── Main ShopDetail Page ─────────────────────────────────────
 const ShopDetail = () => {
@@ -94,7 +130,6 @@ const ShopDetail = () => {
     queryFn: () => API.get(`/shops/${id}`).then(r => r.data),
   });
 
-  // Recent submissions for this shop
   const { data: submissionsData } = useQuery({
     queryKey: ['shop-submissions', id],
     queryFn: () => API.get('/submissions', { params: { shop: id, limit: 5 } }).then(r => r.data),
@@ -135,7 +170,7 @@ const ShopDetail = () => {
   const hasLocation = shop.latitude && shop.longitude;
 
   return (
-    <div className="p-6 space-y-6 min-h-full">
+    <div className="p-4 sm:p-6 space-y-4 sm:space-y-6 min-h-full">
 
       {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-sm text-gray-400">
@@ -147,15 +182,15 @@ const ShopDetail = () => {
       </div>
 
       {/* Header */}
-      <div className="flex items-start justify-between flex-wrap gap-4">
-        <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-xl bg-teal-100 flex items-center justify-center text-teal-700 text-lg font-bold">
+      <div className="flex items-start justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-teal-100 flex items-center justify-center text-teal-700 text-base sm:text-lg font-bold flex-shrink-0">
             {getInitials(shop.name)}
           </div>
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">{shop.name}</h1>
-            <div className="flex items-center gap-3 mt-1">
-              <span className="text-sm text-gray-400">ID: {shop.shopCode || shop._id.slice(-6).toUpperCase()}</span>
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-2xl font-bold text-gray-900 truncate">{shop.name}</h1>
+            <div className="flex items-center gap-2 mt-1 flex-wrap">
+              <span className="text-xs text-gray-400">ID: {shop.shopCode || shop._id.slice(-6).toUpperCase()}</span>
               <span className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full font-medium ${STATUS_STYLES[shop.status] || STATUS_STYLES.inactive}`}>
                 <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[shop.status] || 'bg-gray-400'}`} />
                 {shop.status?.charAt(0).toUpperCase() + shop.status?.slice(1) || 'Unknown'}
@@ -163,36 +198,44 @@ const ShopDetail = () => {
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => toggleMut.mutate()}
-            disabled={toggleMut.isPending}
+
+        {/* Desktop actions */}
+        <div className="hidden sm:flex items-center gap-2">
+          <button onClick={() => toggleMut.mutate()} disabled={toggleMut.isPending}
             className="flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-colors">
             {shop.status === 'active' ? <ToggleLeft size={15} /> : <ToggleRight size={15} />}
             {shop.status === 'active' ? 'Deactivate' : 'Activate'}
           </button>
-          <button
-            onClick={() => navigate(`/shops/edit/${id}`)}
+          <button onClick={() => navigate(`/shops/edit/${id}`)}
             className="flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-lg text-sm text-gray-600 hover:bg-gray-50 transition-colors">
             <Edit2 size={15} /> Edit
           </button>
-          <button
-            onClick={() => setShowDelete(true)}
+          <button onClick={() => setShowDelete(true)}
             className="flex items-center gap-2 px-3 py-2 border border-red-200 rounded-lg text-sm text-red-600 hover:bg-red-50 transition-colors">
             <Trash2 size={15} /> Delete
           </button>
         </div>
+
+        {/* Mobile actions — dropdown */}
+        <div className="sm:hidden flex-shrink-0">
+          <MobileActionMenu
+            shop={shop}
+            onToggle={() => toggleMut.mutate()}
+            onEdit={() => navigate(`/shops/edit/${id}`)}
+            onDelete={() => setShowDelete(true)}
+          />
+        </div>
       </div>
 
       {/* Main Content */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-6">
 
         {/* Left: Details */}
         <div className="space-y-4">
 
           {/* Shop Info */}
-          <div className="bg-white rounded-xl border border-gray-200 p-5">
-            <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">Shop Information</h2>
+          <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-5">
+            <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Shop Information</h2>
             <InfoRow icon={<Store size={14} className="text-gray-500" />} label="Shop Type" value={shop.shopType ? shop.shopType.charAt(0).toUpperCase() + shop.shopType.slice(1) : null} />
             <InfoRow icon={<User size={14} className="text-gray-500" />} label="Shopkeeper" value={shop.ownerName} />
             <InfoRow icon={<Phone size={14} className="text-gray-500" />} label="Phone" value={shop.phone} />
@@ -202,33 +245,17 @@ const ShopDetail = () => {
           </div>
 
           {/* Operational Info */}
-          <div className="bg-white rounded-xl border border-gray-200 p-5">
-            <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">Operational Info</h2>
-            <InfoRow
-              icon={<Activity size={14} className="text-gray-500" />}
-              label="Territory"
-              value={shop.territory?.name || '—'}
-            />
-            <InfoRow
-              icon={<User size={14} className="text-gray-500" />}
-              label="Created By"
-              value={shop.createdBy?.name || '—'}
-            />
-            <InfoRow
-              icon={<Calendar size={14} className="text-gray-500" />}
-              label="Created On"
-              value={formatDate(shop.createdAt)}
-            />
-            <InfoRow
-              icon={<Calendar size={14} className="text-gray-500" />}
-              label="Last Updated"
-              value={timeAgo(shop.updatedAt)}
-            />
+          <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-5">
+            <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Operational Info</h2>
+            <InfoRow icon={<Activity size={14} className="text-gray-500" />} label="Territory" value={shop.territory?.name || '—'} />
+            <InfoRow icon={<User size={14} className="text-gray-500" />} label="Created By" value={shop.createdBy?.name || '—'} />
+            <InfoRow icon={<Calendar size={14} className="text-gray-500" />} label="Created On" value={formatDate(shop.createdAt)} />
+            <InfoRow icon={<Calendar size={14} className="text-gray-500" />} label="Last Updated" value={timeAgo(shop.updatedAt)} />
           </div>
 
           {/* GPS Coordinates */}
-          <div className="bg-white rounded-xl border border-gray-200 p-5">
-            <h2 className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-3">GPS Coordinates</h2>
+          <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-5">
+            <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">GPS Coordinates</h2>
             {hasLocation ? (
               <div className="space-y-2">
                 <div className="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2">
@@ -265,7 +292,7 @@ const ShopDetail = () => {
 
           {/* Map */}
           <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+            <div className="flex items-center justify-between px-4 sm:px-5 py-3 sm:py-4 border-b border-gray-100">
               <div className="flex items-center gap-2">
                 <MapPin size={15} className="text-teal-600" />
                 <h2 className="text-sm font-semibold text-gray-800">Shop Location</h2>
@@ -276,7 +303,7 @@ const ShopDetail = () => {
                 </span>
               )}
             </div>
-            <div className="h-72">
+            <div className="h-56 sm:h-72">
               {hasLocation ? (
                 <MapContainer
                   center={[shop.latitude, shop.longitude]}
@@ -310,13 +337,12 @@ const ShopDetail = () => {
 
           {/* Recent Submissions */}
           <div className="bg-white rounded-xl border border-gray-200">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+            <div className="flex items-center justify-between px-4 sm:px-5 py-3 sm:py-4 border-b border-gray-100">
               <div className="flex items-center gap-2">
                 <ClipboardList size={15} className="text-teal-600" />
                 <h2 className="text-sm font-semibold text-gray-800">Recent Submissions</h2>
               </div>
-              <button
-                onClick={() => navigate(`/submissions?shop=${id}`)}
+              <button onClick={() => navigate(`/submissions?shop=${id}`)}
                 className="text-xs text-teal-600 hover:text-teal-700 font-medium">
                 View All →
               </button>
@@ -332,7 +358,7 @@ const ShopDetail = () => {
                 {submissions.slice(0, 5).map((sub, i) => (
                   <div key={sub._id || i}
                     onClick={() => navigate(`/submissions/${sub._id}`)}
-                    className="flex items-center gap-4 px-5 py-3.5 hover:bg-gray-50 transition-colors cursor-pointer">
+                    className="flex items-center gap-3 px-4 sm:px-5 py-3 sm:py-3.5 hover:bg-gray-50 transition-colors cursor-pointer">
                     <div className="w-8 h-8 rounded-full bg-teal-100 flex items-center justify-center text-teal-700 text-xs font-bold flex-shrink-0">
                       {getInitials(sub.user?.name || 'U')}
                     </div>
@@ -340,7 +366,7 @@ const ShopDetail = () => {
                       <div className="text-sm font-medium text-gray-800 truncate">
                         {sub.activityType?.name || 'Activity'}
                       </div>
-                      <div className="text-xs text-gray-400">
+                      <div className="text-xs text-gray-400 truncate">
                         {sub.user?.name || '—'} · {timeAgo(sub.createdAt)}
                       </div>
                     </div>
