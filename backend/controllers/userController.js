@@ -13,7 +13,6 @@ export const getUsers = async (req, res) => {
     if (req.query.isActive !== undefined) filter.isActive = req.query.isActive === "true";
     if (req.query.territory) filter.territory = req.query.territory;
 
-    // Search by name, email, employeeCode, phone
     if (req.query.search) {
       const regex = new RegExp(req.query.search, "i");
       filter.$or = [
@@ -64,9 +63,9 @@ export const getUserById = async (req, res) => {
   }
 };
 
-// @desc    Create new employee
+// @desc    Create new user
 // @route   POST /api/users
-// @access  Private — company_admin
+// @access  Private — company_admin, super_admin, manager, employee
 export const createUser = async (req, res) => {
   try {
     const { name, email, password, role, phone, employeeCode, territory, manager } = req.body;
@@ -74,6 +73,24 @@ export const createUser = async (req, res) => {
     if (!name || !email || !password) {
       return res.status(400).json({ message: "Name, email and password are required" });
     }
+
+    // ── Role restriction by caller ──────────────────────────
+    const callerRole = req.user.role;
+    const requestedRole = role || "employee";
+
+    if (callerRole === "employee") {
+      // Employee sirf employee bana sakta hai
+      if (requestedRole !== "employee") {
+        return res.status(403).json({ message: "You can only create employee accounts" });
+      }
+    } else if (callerRole === "manager") {
+      // Manager sirf employee ya manager bana sakta hai
+      if (!["employee", "manager"].includes(requestedRole)) {
+        return res.status(403).json({ message: "You can only create employee or manager accounts" });
+      }
+    }
+    // company_admin aur super_admin — koi restriction nahi
+    // ────────────────────────────────────────────────────────
 
     const userExists = await User.findOne({ email: email.toLowerCase() });
     if (userExists) {
@@ -87,11 +104,12 @@ export const createUser = async (req, res) => {
       email,
       password: hashedPassword,
       company: req.companyId,
-      role: role || "employee",
+      role: requestedRole,
       phone: phone || null,
       employeeCode: employeeCode || null,
       territory: territory || null,
-      manager: manager || null,
+      // Agar manager ya employee ne banaya to khud automatically manager assign ho jayega
+      manager: manager || (["manager", "employee"].includes(callerRole) ? req.user._id : null),
     });
 
     await AuditLog.create({

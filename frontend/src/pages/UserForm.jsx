@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import API from '../api/axios';
 import toast from 'react-hot-toast';
+import { useAuth } from '../context/AuthContext';
 
 // ─── Territory Selector ───────────────────────────────────────
 const TerritorySelector = ({ value, onChange }) => {
@@ -72,12 +73,24 @@ const TerritorySelector = ({ value, onChange }) => {
   );
 };
 
-const ROLES = [
-  { value: 'company_admin', label: 'Company Admin' },
-  { value: 'manager', label: 'Manager' },
-  { value: 'employee', label: 'Employee' },
-  { value: 'auditor', label: 'Auditor' },
-];
+// ─── Role options based on caller's role ──────────────────────
+const getRoleOptions = (callerRole) => {
+  if (callerRole === 'employee') {
+    return [{ value: 'employee', label: 'Employee' }];
+  }
+  if (callerRole === 'manager') {
+    return [
+      { value: 'employee', label: 'Employee' },
+      { value: 'manager', label: 'Manager' },
+    ];
+  }
+  // company_admin, super_admin
+  return [
+    { value: 'company_admin', label: 'Company Admin' },
+    { value: 'manager', label: 'Manager' },
+    { value: 'employee', label: 'Employee' },
+  ];
+};
 
 // ─── Main UserForm ────────────────────────────────────────────
 const UserForm = () => {
@@ -85,6 +98,9 @@ const UserForm = () => {
   const { id } = useParams();
   const qc = useQueryClient();
   const isEdit = !!id;
+  const { user: currentUser } = useAuth();
+
+  const roleOptions = getRoleOptions(currentUser?.role);
 
   const [form, setForm] = useState({
     name: '',
@@ -98,7 +114,6 @@ const UserForm = () => {
   const [showConfirm, setShowConfirm] = useState(false);
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
 
-  // Fetch user if edit
   const { isLoading: fetchLoading, data: userData } = useQuery({
     queryKey: ['user', id],
     queryFn: () => API.get(`/users/${id}`).then(r => r.data),
@@ -148,45 +163,34 @@ const UserForm = () => {
     else saveMut.mutate(payload);
   };
 
-  // Input sanitizer for phone numbers (allows only digits and +)
   const handlePhoneChange = (val) => {
-    const sanitized = val.replace(/[^0-9+]/g, '');
-    set('phone', sanitized);
+    set('phone', val.replace(/[^0-9+]/g, ''));
   };
 
   const validateAndSave = (addAnother = false) => {
     if (!form.name.trim()) return toast.error('Full name is required');
-    
-    // Email regex validation
+
     if (!form.email.trim()) return toast.error('Email is required');
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(form.email.trim())) return toast.error('Please enter a valid email address');
 
-    // Phone registration validation (Pakistan numbers format check)
     if (!form.phone.trim()) return toast.error('Phone number is required');
     const cleanPhone = form.phone.trim();
     if (cleanPhone.startsWith('+92')) {
-      if (cleanPhone.length !== 13) return toast.error('International format phone number must be exactly 13 characters (e.g., +923001234567)');
+      if (cleanPhone.length !== 13) return toast.error('International format must be 13 chars (e.g., +923001234567)');
     } else if (cleanPhone.startsWith('03') || cleanPhone.startsWith('3')) {
-      if (cleanPhone.replace(/^0/, '3').length !== 10) return toast.error('Local phone number must be exactly 11 digits (e.g., 03001234567)');
+      if (cleanPhone.replace(/^0/, '3').length !== 10) return toast.error('Local phone must be 11 digits (e.g., 03001234567)');
     } else {
       return toast.error('Invalid phone number format');
     }
 
-    // Role validation
     if (!form.role) return toast.error('Please select a user role');
 
-    // Password rules check (Only on create mode)
     if (!isEdit) {
       if (!form.password) return toast.error('Password is required');
-      if (form.password.length < 8) return toast.error('Password must be at least 8 characters long');
-      
-      const hasUppercase = /[A-Z]/.test(form.password);
-      const hasLowercase = /[a-z]/.test(form.password);
-      const hasNumber = /[0-9]/.test(form.password);
-      
-      if (!hasUppercase || !hasLowercase || !hasNumber) {
-        return toast.error('Password must contain at least one uppercase letter, one lowercase letter, and one number');
+      if (form.password.length < 8) return toast.error('Password must be at least 8 characters');
+      if (!/[A-Z]/.test(form.password) || !/[a-z]/.test(form.password) || !/[0-9]/.test(form.password)) {
+        return toast.error('Password must contain uppercase, lowercase and a number');
       }
     }
 
@@ -203,7 +207,7 @@ const UserForm = () => {
   );
 
   return (
-    <div className="p-6 min-h-full">
+    <div className="p-4 sm:p-6 min-h-full">
 
       {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-sm text-gray-400 mb-2">
@@ -213,7 +217,7 @@ const UserForm = () => {
       </div>
 
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">User Configuration</h1>
+        <h1 className="text-xl sm:text-2xl font-bold text-gray-900">User Configuration</h1>
         <p className="text-sm text-gray-500 mt-0.5">Assign roles, territories, and credentials for operational staff.</p>
       </div>
 
@@ -221,21 +225,22 @@ const UserForm = () => {
       <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden mb-6">
 
         {/* Action Bar */}
-        <div className="flex items-center justify-between px-6 py-4 bg-gray-50 border-t border-gray-200 flex-wrap gap-3">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-4 bg-gray-50 border-b border-gray-200 flex-wrap gap-3">
           <button onClick={() => navigate('/users')}
             className="flex items-center gap-2 px-4 py-2.5 text-sm text-gray-600 hover:text-gray-800 transition-colors">
             <X size={15} /> Cancel
           </button>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             {!isEdit && (
               <button onClick={() => validateAndSave(true)} disabled={loading}
-                className="px-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-700 hover:bg-white font-medium transition-colors disabled:opacity-40 flex items-center gap-2">
+                className="px-3 sm:px-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-700 hover:bg-white font-medium transition-colors disabled:opacity-40 flex items-center gap-2">
                 {saveAndAddMut.isPending && <Loader2 size={14} className="animate-spin" />}
-                Save & Add Another
+                <span className="hidden sm:inline">Save & Add Another</span>
+                <span className="sm:hidden">+ Another</span>
               </button>
             )}
             <button onClick={() => validateAndSave(false)} disabled={loading}
-              className="flex items-center gap-2 px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-medium transition-colors disabled:opacity-40">
+              className="flex items-center gap-2 px-4 sm:px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-sm font-medium transition-colors disabled:opacity-40">
               {saveMut.isPending && <Loader2 size={14} className="animate-spin" />}
               <Save size={15} />
               {isEdit ? 'Save Changes' : 'Save User'}
@@ -245,14 +250,14 @@ const UserForm = () => {
 
         {/* Identity */}
         <div className="grid grid-cols-1 md:grid-cols-[220px_1fr] border-b border-gray-100">
-          <div className="px-6 py-6 bg-gray-50/50 border-r border-gray-100">
+          <div className="px-4 sm:px-6 py-5 bg-gray-50/50 border-r border-gray-100">
             <div className="flex items-center gap-2 mb-1">
               <User size={15} className="text-teal-600" />
               <h2 className="text-sm font-semibold text-gray-800">Identity</h2>
             </div>
-            <p className="text-xs text-gray-400 leading-relaxed">Core identification and contact details for the user account.</p>
+            <p className="text-xs text-gray-400 leading-relaxed">Core identification and contact details.</p>
           </div>
-          <div className="px-6 py-6 space-y-4">
+          <div className="px-4 sm:px-6 py-5 space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Full Name</label>
               <input value={form.name} onChange={e => set('name', e.target.value)}
@@ -264,6 +269,7 @@ const UserForm = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">Email / Username</label>
                 <input value={form.email} onChange={e => set('email', e.target.value)}
                   type="email" placeholder="alex@fieldops.com"
+                  autoComplete="off"
                   className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-400 transition-all" />
               </div>
               <div>
@@ -278,21 +284,21 @@ const UserForm = () => {
 
         {/* Authorization */}
         <div className="grid grid-cols-1 md:grid-cols-[220px_1fr] border-b border-gray-100">
-          <div className="px-6 py-6 bg-gray-50/50 border-r border-gray-100">
+          <div className="px-4 sm:px-6 py-5 bg-gray-50/50 border-r border-gray-100">
             <div className="flex items-center gap-2 mb-1">
               <Shield size={15} className="text-teal-600" />
               <h2 className="text-sm font-semibold text-gray-800">Authorization</h2>
             </div>
             <p className="text-xs text-gray-400 leading-relaxed">Define system permissions and regional assignment.</p>
           </div>
-          <div className="px-6 py-6">
+          <div className="px-4 sm:px-6 py-5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">Role Level</label>
                 <select value={form.role} onChange={e => set('role', e.target.value)}
                   className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-400 transition-all text-gray-700">
                   <option value="">Select a role...</option>
-                  {ROLES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
+                  {roleOptions.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
                 </select>
               </div>
               <div>
@@ -303,18 +309,17 @@ const UserForm = () => {
           </div>
         </div>
 
-        {/* Security / Account */}
+        {/* Account */}
         <div className="grid grid-cols-1 md:grid-cols-[220px_1fr]">
-          <div className="px-6 py-6 bg-gray-50/50 border-r border-gray-100">
+          <div className="px-4 sm:px-6 py-5 bg-gray-50/50 border-r border-gray-100">
             <div className="flex items-center gap-2 mb-1">
               <Lock size={15} className="text-teal-600" />
               <h2 className="text-sm font-semibold text-gray-800">Account</h2>
             </div>
             <p className="text-xs text-gray-400 leading-relaxed">Set status active or inactive and credentials.</p>
           </div>
-          <div className="px-6 py-6 space-y-4">
-            <div className="flex items-start gap-6 flex-wrap">
-              {/* Password — only for new user */}
+          <div className="px-4 sm:px-6 py-5 space-y-4">
+            <div className="flex items-start gap-4 sm:gap-6 flex-wrap">
               {!isEdit && (
                 <div className="flex-1 min-w-[200px]">
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">Password</label>
@@ -323,12 +328,12 @@ const UserForm = () => {
                     value={form.password}
                     onChange={e => set('password', e.target.value)}
                     placeholder="Min. 8 chars (A-Z, a-z, 0-9)"
+                    autoComplete="new-password"
                     className="w-full px-4 py-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-400 transition-all"
                   />
                 </div>
               )}
-              {/* Account Active Toggle */}
-              <div className="flex items-center gap-3 pt-7">
+              <div className="flex items-center gap-3 pt-0 sm:pt-7">
                 <button type="button"
                   onClick={() => set('isActive', !form.isActive)}
                   className={`relative w-12 h-6 rounded-full transition-colors flex-shrink-0 ${form.isActive ? 'bg-teal-500' : 'bg-gray-300'}`}>
@@ -348,26 +353,25 @@ const UserForm = () => {
             )}
           </div>
         </div>
-
       </div>
 
       {/* Bottom Info Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white rounded-xl border border-gray-200 p-5">
+        <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-5">
           <div className="flex items-center gap-2 mb-2">
             <Shield size={15} className="text-teal-600" />
             <h3 className="text-sm font-semibold text-gray-800">Permissions</h3>
           </div>
           <p className="text-xs text-gray-500 leading-relaxed">Default permissions for selected role: full CRUD for territories, data export enabled.</p>
         </div>
-        <div className="bg-white rounded-xl border border-gray-200 p-5">
+        <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-5">
           <div className="flex items-center gap-2 mb-2">
             <BookOpen size={15} className="text-teal-600" />
             <h3 className="text-sm font-semibold text-gray-800">Audit Log</h3>
           </div>
           <p className="text-xs text-gray-500 leading-relaxed">Changes to user profiles are logged for 24 months. Admin approval may be required for role upgrades.</p>
         </div>
-        <div className="bg-white rounded-xl border border-gray-200 p-5">
+        <div className="bg-white rounded-xl border border-gray-200 p-4 sm:p-5">
           <div className="flex items-center gap-2 mb-2">
             <Network size={15} className="text-teal-600" />
             <h3 className="text-sm font-semibold text-gray-800">Network</h3>
@@ -403,7 +407,6 @@ const UserForm = () => {
           </div>
         </div>
       )}
-
     </div>
   );
 };
