@@ -1,0 +1,12 @@
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # Asli file ya folder ho to wahi do
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+
+  # Baaqi sab routes (/login, /dashboard ...) React app ko bhej do
+  RewriteRule ^ index.html [L]
+</IfModule>
