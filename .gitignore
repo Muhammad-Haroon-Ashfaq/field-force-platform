@@ -22,3 +22,7 @@ npm-debug.log*
 # OS
 .DS_Store
 Thumbs.db
+# Secrets aur archives - kabhi commit na karein
+.env.*
+!.env.example
+*.zip
