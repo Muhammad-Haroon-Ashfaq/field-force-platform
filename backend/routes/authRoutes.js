@@ -1,7 +1,6 @@
 import express from "express";
 import { forgotPassword, resetPassword } from "../controllers/authController.js";
 import {
-  registerUser,
   loginUser,
   getProfile,
   changePassword,
@@ -10,7 +9,7 @@ import protect from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
-router.post("/register", registerUser);
+// /register band kar diya gaya hai (security): naye users sirf admin panel se bante hain
 router.post("/login", loginUser);
 router.get("/profile", protect, getProfile);
 router.put("/change-password", protect, changePassword);

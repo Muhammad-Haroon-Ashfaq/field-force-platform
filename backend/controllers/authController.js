@@ -61,7 +61,7 @@ export const getProfile = async (req, res) => {
   try {
     res.json({
       _id: req.user._id, name: req.user.name, email: req.user.email,
-      phone: req.user.phone, role: req.user.role, employeeCode: req.user.employeeCode,
+      phone: req.user.phone, role: req.isReadOnly ? "read_only" : req.user.role, employeeCode: req.user.employeeCode,
       isActive: req.user.isActive, company: req.user.company,
       territory: req.user.territory, manager: req.user.manager,
     });

@@ -36,7 +36,7 @@ const STATUS_STYLES = {
   inactive: 'bg-gray-100 text-gray-500 border border-gray-200',
 };
 
-const ROLES = ['company_admin', 'manager', 'employee'];
+const ROLES = ['company_admin', 'manager', 'employee', 'read_only'];
 
 const formatRole = (r = '') => r.replace('_', ' ').replace(/\b\w/g, c => c.toUpperCase());
 const timeAgo = (date) => {

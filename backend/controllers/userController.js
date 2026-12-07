@@ -89,7 +89,10 @@ export const createUser = async (req, res) => {
         return res.status(403).json({ message: "You can only create employee or manager accounts" });
       }
     }
-    // company_admin aur super_admin — koi restriction nahi
+    // super_admin sirf super_admin hi bana sakta hai
+    if (requestedRole === "super_admin" && callerRole !== "super_admin") {
+      return res.status(403).json({ message: "Only super admin can create super admin accounts" });
+    }
     // ────────────────────────────────────────────────────────
 
     const userExists = await User.findOne({ email: email.toLowerCase() });
@@ -152,7 +155,12 @@ export const updateUser = async (req, res) => {
     if (name) user.name = name;
     if (email) user.email = email;
     if (phone !== undefined) user.phone = phone;
-    if (role) user.role = role;
+    if (role) {
+      if ((role === "super_admin" || user.role === "super_admin") && req.user.role !== "super_admin") {
+        return res.status(403).json({ message: "Only super admin can change super admin role" });
+      }
+      user.role = role;
+    }
     if (employeeCode !== undefined) user.employeeCode = employeeCode;
     if (territory !== undefined) user.territory = territory;
     if (manager !== undefined) user.manager = manager;

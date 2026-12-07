@@ -89,6 +89,7 @@ const getRoleOptions = (callerRole) => {
     { value: 'company_admin', label: 'Company Admin' },
     { value: 'manager', label: 'Manager' },
     { value: 'employee', label: 'Employee' },
+    { value: 'read_only', label: 'Demo (View Only)' },
   ];
 };
 

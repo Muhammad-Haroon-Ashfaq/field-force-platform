@@ -29,6 +29,18 @@ const protect = async (req, res, next) => {
         return res.status(401).json({ message: "Company account is inactive." });
       }
 
+      // Demo (read_only) account: sirf dekh sakta hai, kuch badal nahi sakta
+      if (user.role === "read_only") {
+        if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+          return res.status(403).json({
+            message: "Demo account is view-only. Changes are not allowed.",
+          });
+        }
+        // Dekhne ke liye company_admin jaisa access (sirf apni company ka data)
+        req.isReadOnly = true;
+        user.role = "company_admin";
+      }
+
       req.user = user;
       next();
     } catch (error) {
